@@ -1,0 +1,10 @@
+/var/log/otpis-poreska/cron.log {
+    weekly
+    rotate 12
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 otpis-poreska otpis-poreska
+}
+

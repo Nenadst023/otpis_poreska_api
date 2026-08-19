@@ -23,7 +23,7 @@ ostalih redova se nastavlja.
 
 ## Instalacija
 
-Zahtevan je Python 3.11 ili noviji.
+Zahtevan je Python 3.10 ili noviji. Ubuntu 22.04 sa Python 3.10.12 je podržan.
 
 ```bash
 python3 -m venv .venv
@@ -37,19 +37,20 @@ Git repozitorijuma.
 
 ## Pokretanje
 
-Jedan ciklus, pogodan za proveru:
+Jedan ciklus obrade:
 
 ```bash
 python -m otpis_poreska.main --jednom
 ```
 
-Kontinuiran rad sa intervalom iz konfiguracije:
+Produkcija koristi cron i pokreće jedan ciklus svakog dana u `06:15` i `06:45`
+po lokalnom vremenu servera. Cron definicija je u `deploy/otpis-poreska.cron`.
+Zaštita `flock` sprečava preklapanje izvršavanja.
 
-```bash
-python -m otpis_poreska.main
-```
-
-Primer `systemd` jedinice nalazi se u `deploy/otpis-poreska.service`.
+Kompletno uputstvo za produkcioni server `10.3.0.201`, uključujući pripremu
+Ubuntu servera, mrežne provere, konfiguraciju, cron raspored, prvi kontrolisani
+start, logove i ažuriranje, nalazi se u
+[`deploy/DEPLOY-UBUNTU-22.04.md`](deploy/DEPLOY-UBUNTU-22.04.md).
 
 ## Testovi
 
@@ -61,4 +62,3 @@ python -m unittest discover -s tests -v
 
 Za potpunu produkcionu proveru potrebno je dodatno pokrenuti jedan kontrolisani
 zapis prema testnoj radnji.
-
