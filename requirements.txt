@@ -1,0 +1,4 @@
+oracledb==3.3.0
+psycopg[binary]==3.2.9
+requests==2.32.4
+

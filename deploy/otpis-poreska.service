@@ -1,0 +1,20 @@
+[Unit]
+Description=Brisanje poreskih otpisa na serverima radnji
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=otpis-poreska
+Group=otpis-poreska
+WorkingDirectory=/opt/otpis-poreska-api
+EnvironmentFile=/etc/otpis-poreska-api.env
+ExecStart=/opt/otpis-poreska-api/.venv/bin/python -m otpis_poreska.main
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+
