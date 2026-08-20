@@ -5,6 +5,5 @@
     delaycompress
     missingok
     notifempty
-    create 0640 otpis-poreska otpis-poreska
+    create 0640 gomex-admin gomex-admin
 }
-

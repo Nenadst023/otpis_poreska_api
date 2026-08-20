@@ -7,6 +7,7 @@ Uputstvo je pripremljeno za sledeće produkciono okruženje:
 | Server | `10.3.0.201` |
 | Operativni sistem | Ubuntu Server 22.04 LTS |
 | Administrativni korisnik | `gomex-admin` |
+| Korisnik cron procesa | `gomex-admin` |
 | Python | 3.10.12 |
 | Aplikacija | `/opt/otpis-poreska-api` |
 | Konfiguracija | `/etc/otpis-poreska-api.env` |
@@ -66,19 +67,15 @@ nc -vz 10.111.118.10 9000
 `ORACLE_IP` zameniti stvarnom Oracle adresom. Mrežna pravila moraju pokriti sve
 IP adrese radnji koje vraća `ROUSER.Z_V_ORGJED`.
 
-## 3. Sistemski korisnik i direktorijumi
+## 3. Korisnik i direktorijumi
 
-Cron proces radi pod namenskim korisnikom bez interaktivnog pristupa:
+Cron proces radi pod postojećim korisnikom `gomex-admin`. Ne kreira se dodatni
+sistemski korisnik ili grupa.
 
 ```bash
-getent group otpis-poreska >/dev/null || sudo groupadd --system otpis-poreska
-id -u otpis-poreska >/dev/null 2>&1 || sudo useradd --system \
-  --gid otpis-poreska --no-create-home --shell /usr/sbin/nologin otpis-poreska
-sudo install -d -o gomex-admin -g otpis-poreska -m 2750 /opt/otpis-poreska-api
-sudo install -d -o otpis-poreska -g otpis-poreska -m 0750 /var/log/otpis-poreska
+sudo install -d -o gomex-admin -g gomex-admin -m 0750 /opt/otpis-poreska-api
+sudo install -d -o gomex-admin -g gomex-admin -m 0750 /var/log/otpis-poreska
 ```
-
-Komande proveravaju da li grupa i korisnik već postoje, pa se mogu ponoviti.
 
 ## 4. Preuzimanje aplikacije
 
@@ -93,13 +90,6 @@ cd /opt/otpis-poreska-api
 Repozitorijum je privatan. Za HTTPS se koristi GitHub korisničko ime i Personal
 Access Token umesto GitHub lozinke. Alternativa je SSH deploy key.
 
-Obezbediti servisnom korisniku pravo čitanja aplikacije:
-
-```bash
-sudo chgrp -R otpis-poreska /opt/otpis-poreska-api
-sudo chmod -R g+rX /opt/otpis-poreska-api
-```
-
 ## 5. Virtuelno Python okruženje
 
 ```bash
@@ -107,8 +97,6 @@ cd /opt/otpis-poreska-api
 python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements.txt
-sudo chgrp -R otpis-poreska .venv
-sudo chmod -R g+rX .venv
 ```
 
 ## 6. Produkciona konfiguracija
@@ -117,7 +105,7 @@ Konfiguracija i lozinke ostaju van Git repozitorijuma:
 
 ```bash
 cd /opt/otpis-poreska-api
-sudo install -m 0640 -o root -g otpis-poreska \
+sudo install -m 0600 -o gomex-admin -g gomex-admin \
   .env.example /etc/otpis-poreska-api.env
 sudo nano /etc/otpis-poreska-api.env
 ```
@@ -194,7 +182,7 @@ sudo systemctl status cron --no-pager
 Instalirana cron definicija sadrži:
 
 ```cron
-15,45 6 * * * otpis-poreska /usr/bin/flock -n /run/lock/otpis-poreska.lock ...
+15,45 6 * * * gomex-admin /usr/bin/flock -n /run/lock/otpis-poreska.lock ...
 ```
 
 To znači svakog dana u `06:15` i `06:45`, prema vremenskoj zoni servera.
@@ -214,7 +202,7 @@ Tek kada je kontrolni Oracle zahtev spreman, istu komandu koju koristi cron
 možeš jednom pokrenuti ručno:
 
 ```bash
-sudo -u otpis-poreska /usr/bin/flock -n \
+/usr/bin/flock -n \
   /run/lock/otpis-poreska.lock /bin/sh -c \
   'cd /opt/otpis-poreska-api && exec .venv/bin/python -m otpis_poreska.main --jednom --env /etc/otpis-poreska-api.env'
 ```
@@ -270,8 +258,6 @@ git pull --ff-only
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m compileall -q otpis_poreska tests
 .venv/bin/python -m unittest discover -s tests -v
-sudo chgrp -R otpis-poreska /opt/otpis-poreska-api
-sudo chmod -R g+rX /opt/otpis-poreska-api
 ```
 
 Ako `git status --short` prikaže lokalne izmene, ne raditi `git pull` dok se ne
@@ -306,4 +292,3 @@ git switch main
 git pull --ff-only
 .venv/bin/python -m pip install -r requirements.txt
 ```
-
