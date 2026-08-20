@@ -26,7 +26,7 @@ SELECT z.ip,
 
 SQL_OZNACI_OBRISANO = """
 UPDATE portal.otpis_robe_poreska_obrisane_rez
-   SET mlpzaglavlje = :postgres_id,
+   SET mlpzaglavlja_server = :postgres_id,
        obrisan = 'DA',
        vreme_brisanja = SYSDATE
  WHERE zaglavlje = :zaglavlje
