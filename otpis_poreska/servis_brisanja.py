@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 from typing import Any
 
 from .config import Podesavanja
@@ -31,6 +32,15 @@ class KlijentBrisanja:
             raise GreskaServisaBrisanja(f"Neispravna IP adresa servera: {ip!r}.") from exc
         return f"[{adresa}]" if adresa.version == 6 else str(adresa)
 
+    @staticmethod
+    def _normalizuj_telo(tekst: str) -> str:
+        sirovo = tekst.strip()
+        try:
+            json_vrednost = json.loads(sirovo)
+        except (json.JSONDecodeError, TypeError):
+            return sirovo
+        return json_vrednost.strip() if isinstance(json_vrednost, str) else sirovo
+
     def obrisi(self, ip: str, postgres_id: int, orgjed: str) -> RezultatBrisanja:
         host = self._host_za_url(ip)
         url = (
@@ -50,14 +60,18 @@ class KlijentBrisanja:
             ),
             allow_redirects=False,
         )
-        telo = odgovor.text.strip()
+        sirovo_telo = odgovor.text.strip()
+        telo = self._normalizuj_telo(odgovor.text)
         if not 200 <= odgovor.status_code < 300:
             raise GreskaServisaBrisanja(
-                f"DELETE servis je vratio HTTP {odgovor.status_code}: {telo[:300]!r}."
+                f"DELETE servis je vratio HTTP {odgovor.status_code} "
+                f"(mlpzaglavlje={postgres_id}, skladiste={orgjed}): "
+                f"{sirovo_telo[:300]!r}."
             )
         if telo != "OK":
             raise GreskaServisaBrisanja(
-                f"DELETE servis nije vratio očekivano 'OK': {telo[:300]!r}."
+                "DELETE servis nije vratio očekivano 'OK' "
+                f"(mlpzaglavlje={postgres_id}, skladiste={orgjed}): "
+                f"{sirovo_telo[:300]!r}."
             )
         return RezultatBrisanja(status_kod=odgovor.status_code, telo=telo)
-

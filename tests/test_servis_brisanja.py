@@ -38,6 +38,15 @@ class KlijentBrisanjaTest(unittest.TestCase):
         )
         self.assertFalse(http.poziv[1]["allow_redirects"])
 
+    def test_json_string_ok_je_uspeh(self) -> None:
+        klijent = KlijentBrisanja(
+            podesavanja(), HttpKlijent(Odgovor(200, '"OK"'))
+        )
+
+        rezultat = klijent.obrisi("10.111.118.10", 919132, "318")
+
+        self.assertEqual(rezultat.telo, "OK")
+
     def test_http_greska_nije_uspeh(self) -> None:
         klijent = KlijentBrisanja(
             podesavanja(), HttpKlijent(Odgovor(500, "OK"))
@@ -49,7 +58,7 @@ class KlijentBrisanjaTest(unittest.TestCase):
         klijent = KlijentBrisanja(
             podesavanja(), HttpKlijent(Odgovor(200, "Nije obrisano"))
         )
-        with self.assertRaises(GreskaServisaBrisanja):
+        with self.assertRaisesRegex(GreskaServisaBrisanja, "mlpzaglavlje=919132"):
             klijent.obrisi("10.111.118.10", 919132, "318")
 
     def test_neispravna_ip_adresa_se_ne_poziva(self) -> None:
@@ -62,4 +71,3 @@ class KlijentBrisanjaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
