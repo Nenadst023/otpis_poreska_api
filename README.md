@@ -5,16 +5,25 @@ Servis obrađuje zahteve za brisanje dokumenata evidentirane u Oracle tabeli
 
 ## Tok obrade
 
-1. Iz Oracle tabele uzima redove sa `OBRISAN = 'NE'`.
+1. Iz Oracle tabele uzima redove sa `OBRISAN = 'NE'`. Redovi kojima
+   `EKSTERNI_BROJ_REZERVACIJE` ili `ORGJED` nedostaje (NULL ili samo razmaci)
+   se preskaču: za svaki se u log upisuje upozorenje sa `ZAGLAVLJE` i opisom
+   problema, a ostali redovi se normalno obrađuju. Takav red ostaje `NE` dok se
+   podaci ne isprave.
 2. Preko `ROUSER.Z_V_ORGJED` pronalazi IP servera radnje i naziv PostgreSQL baze (`BOFFICE`).
 3. Na PostgreSQL serveru pronalazi `MLPZAGLAVLJA.ID` prema `EKSTERNIBROJ`.
+   Ako je konekcija uspela i upit izvršen, a dokument ne postoji (0 redova),
+   dokument se smatra već obrisanim u radnji: DELETE servis se ne poziva, a
+   Oracle red se menja na `OBRISAN = 'DA'`, `VREME_BRISANJA = SYSDATE`,
+   `MLPZAGLAVLJA_SERVER = NULL`. Greška konekcije ili upita i više pronađenih
+   dokumenata ostaju greška i red ostaje `NE`.
 4. Zatvara PostgreSQL konekciju.
 5. Poziva `DELETE http://{ip}:9000/mlpzaglavlja/brisanje` sa parametrima:
    - `mlpzaglavlje`: PostgreSQL ID dokumenta
    - `korisnik`: uvek `adm`, osim ako je izričito promenjeno konfiguracijom
    - `skladiste`: Oracle `ORGJED`
 6. Samo posle HTTP `2xx` odgovora čije je telo tačno `OK`, Oracle red menja na:
-   - `MLPZAGLAVLJE = PostgreSQL ID`
+   - `MLPZAGLAVLJA_SERVER = PostgreSQL ID`
    - `OBRISAN = 'DA'`
    - `VREME_BRISANJA = SYSDATE`
 
@@ -43,8 +52,8 @@ Jedan ciklus obrade:
 python -m otpis_poreska.main --jednom
 ```
 
-Produkcija koristi cron i pokreće jedan ciklus svakog dana u `06:15` i `06:45`
-po lokalnom vremenu servera. Cron definicija je u `deploy/otpis-poreska.cron`.
+Produkcija koristi cron i pokreće jedan ciklus svakih 20 minuta između `06:00`
+i `07:40` po lokalnom vremenu servera. Cron definicija je u `deploy/otpis-poreska.cron`.
 Zaštita `flock` sprečava preklapanje izvršavanja.
 
 Kompletno uputstvo za produkcioni server `10.3.0.201`, uključujući pripremu

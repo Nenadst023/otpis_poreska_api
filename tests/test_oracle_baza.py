@@ -16,7 +16,43 @@ class OracleBazaTest(unittest.TestCase):
         self.assertEqual(rezultat[0].eksterni_broj_rezervacije, "PDA_91004111")
         self.assertEqual(rezultat[0].orgjed, "318")
         self.assertIn("t.obrisan = 'NE'", kursor.sql or "")
+        self.assertIn(
+            "TRIM(t.eksterni_broj_rezervacije) IS NOT NULL", kursor.sql or ""
+        )
+        self.assertIn("TRIM(t.orgjed) IS NOT NULL", kursor.sql or "")
         self.assertEqual(kursor.parametri, {"limit": 100})
+        self.assertTrue(kursor.zatvoren)
+        self.assertTrue(konekcija.zatvorena)
+
+    def test_neispravni_zahtevi_imaju_opis_problema(self) -> None:
+        kursor = LazniKursor(
+            fetchall_redovi=[
+                (102, None, 318),
+                (103, "PDA_3", "   "),
+                (104, None, None),
+            ]
+        )
+        konekcija = LaznaKonekcija(kursor)
+        baza = OracleBaza(podesavanja(), lambda: konekcija)
+
+        rezultat = baza.preuzmi_neispravne_zahteve(100)
+
+        self.assertIn("TRIM(t.orgjed) IS NULL", kursor.sql or "")
+        self.assertEqual(kursor.parametri, {"limit": 100})
+        self.assertEqual(
+            [(n.zaglavlje, n.problemi) for n in rezultat],
+            [
+                (102, ("EKSTERNI_BROJ_REZERVACIJE je NULL",)),
+                (103, ("ORGJED je prazan (sadrži samo razmake: '   ')",)),
+                (
+                    104,
+                    (
+                        "EKSTERNI_BROJ_REZERVACIJE je NULL",
+                        "ORGJED je NULL",
+                    ),
+                ),
+            ],
+        )
         self.assertTrue(kursor.zatvoren)
         self.assertTrue(konekcija.zatvorena)
 
@@ -45,7 +81,7 @@ class OracleBazaTest(unittest.TestCase):
 
         baza.oznaci_obrisano(11, 919132)
 
-        self.assertIn("mlpzaglavlje = :postgres_id", kursor.sql or "")
+        self.assertIn("mlpzaglavlja_server = :postgres_id", kursor.sql or "")
         self.assertIn("obrisan = 'DA'", kursor.sql or "")
         self.assertIn("vreme_brisanja = SYSDATE", kursor.sql or "")
         self.assertEqual(
@@ -53,6 +89,16 @@ class OracleBazaTest(unittest.TestCase):
         )
         self.assertTrue(konekcija.commit_pozvan)
         self.assertFalse(konekcija.rollback_pozvan)
+
+    def test_update_bez_postgres_id_upisuje_null(self) -> None:
+        kursor = LazniKursor(rowcount=1)
+        konekcija = LaznaKonekcija(kursor)
+        baza = OracleBaza(podesavanja(), lambda: konekcija)
+
+        baza.oznaci_obrisano(1280, None)
+
+        self.assertEqual(kursor.parametri, {"postgres_id": None, "zaglavlje": 1280})
+        self.assertTrue(konekcija.commit_pozvan)
 
     def test_update_nula_redova_radi_rollback(self) -> None:
         kursor = LazniKursor(rowcount=0)

@@ -4,4 +4,5 @@ MAILTO=""
 
 # Vremena su u lokalnoj vremenskoj zoni servera.
 # flock sprečava paralelnu obradu ako prethodni ciklus još traje.
-15,45 6 * * * gomex-admin /usr/bin/flock -n /run/lock/otpis-poreska.lock /bin/sh -c 'cd /opt/otpis-poreska-api && exec .venv/bin/python -m otpis_poreska.main --jednom --env /etc/otpis-poreska-api.env' >> /var/log/otpis-poreska/cron.log 2>&1
+# Svakih 20 minuta od 06:00 do 07:40 (06:00, 06:20, ..., 07:40).
+*/20 6-7 * * * gomex-admin /usr/bin/flock -n /run/lock/otpis-poreska.lock /bin/sh -c 'cd /opt/otpis-poreska-api && exec .venv/bin/python -m otpis_poreska.main --jednom --env /etc/otpis-poreska-api.env' >> /var/log/otpis-poreska/cron.log 2>&1

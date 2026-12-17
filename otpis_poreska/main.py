@@ -91,10 +91,13 @@ def main(argv: list[str] | None = None) -> int:
         try:
             ishod = obrada.obradi_ciklus()
             logger.info(
-                "Ciklus završen: ukupno=%s uspešno=%s neuspešno=%s",
+                "Ciklus završen: ukupno=%s uspešno=%s nije_pronađeno=%s "
+                "neuspešno=%s preskočeno_neispravnih=%s",
                 ishod.ukupno,
                 ishod.uspesno,
+                ishod.nije_pronadjeno,
                 ishod.neuspesno,
+                ishod.neispravno,
             )
         except Exception:
             logger.exception("Ceo ciklus obrade nije mogao da se izvrši.")
