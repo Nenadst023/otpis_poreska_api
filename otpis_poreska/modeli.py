@@ -10,6 +10,12 @@ class ZahtevBrisanja:
 
 
 @dataclass(frozen=True, slots=True)
+class NeispravanZahtev:
+    zaglavlje: Any
+    problemi: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ServerRadnje:
     ip: str
     boffice: str
@@ -26,4 +32,6 @@ class IshodCiklusa:
     ukupno: int
     uspesno: int
     neuspesno: int
+    neispravno: int = 0
+    nije_pronadjeno: int = 0
 

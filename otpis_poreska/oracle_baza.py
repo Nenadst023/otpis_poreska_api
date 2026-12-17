@@ -4,15 +4,31 @@ from collections.abc import Callable
 from typing import Any
 
 from .config import Podesavanja
-from .modeli import ServerRadnje, ZahtevBrisanja
+from .modeli import NeispravanZahtev, ServerRadnje, ZahtevBrisanja
 
 
+# U Oracle bazi je prazan string isto što i NULL, pa TRIM(...) IS NULL
+# hvata i NULL i vrednosti koje sadrže samo razmake.
 SQL_ZAHTEVI = """
 SELECT t.zaglavlje,
        t.eksterni_broj_rezervacije,
        t.orgjed
   FROM portal.otpis_robe_poreska_obrisane_rez t
  WHERE t.obrisan = 'NE'
+   AND TRIM(t.eksterni_broj_rezervacije) IS NOT NULL
+   AND TRIM(t.orgjed) IS NOT NULL
+ ORDER BY t.zaglavlje
+ FETCH FIRST :limit ROWS ONLY
+"""
+
+SQL_NEISPRAVNI_ZAHTEVI = """
+SELECT t.zaglavlje,
+       t.eksterni_broj_rezervacije,
+       t.orgjed
+  FROM portal.otpis_robe_poreska_obrisane_rez t
+ WHERE t.obrisan = 'NE'
+   AND (TRIM(t.eksterni_broj_rezervacije) IS NULL
+        OR TRIM(t.orgjed) IS NULL)
  ORDER BY t.zaglavlje
  FETCH FIRST :limit ROWS ONLY
 """
@@ -36,6 +52,14 @@ UPDATE portal.otpis_robe_poreska_obrisane_rez
 
 class GreskaOracleBaze(RuntimeError):
     """Oracle operacija nije dala očekivani rezultat."""
+
+
+def _opisi_polje(naziv: str, vrednost: Any) -> str | None:
+    if vrednost is None:
+        return f"{naziv} je NULL"
+    if not str(vrednost).strip():
+        return f"{naziv} je prazan (sadrži samo razmake: {str(vrednost)!r})"
+    return None
 
 
 class OracleBaza:
@@ -66,10 +90,6 @@ class OracleBaza:
             kursor.execute(SQL_ZAHTEVI, limit=limit)
             zahtevi: list[ZahtevBrisanja] = []
             for zaglavlje, eksterni_broj, orgjed in kursor.fetchall():
-                if eksterni_broj is None or orgjed is None:
-                    raise GreskaOracleBaze(
-                        f"Zahtev {zaglavlje!r} nema eksterni broj ili ORGJED."
-                    )
                 zahtevi.append(
                     ZahtevBrisanja(
                         zaglavlje=zaglavlje,
@@ -78,6 +98,32 @@ class OracleBaza:
                     )
                 )
             return zahtevi
+        finally:
+            if kursor is not None:
+                kursor.close()
+            konekcija.close()
+
+    def preuzmi_neispravne_zahteve(self, limit: int) -> list[NeispravanZahtev]:
+        """Zahtevi koje preuzmi_zahteve preskače, sa opisom problema."""
+        konekcija = self._povezi()
+        kursor = None
+        try:
+            kursor = konekcija.cursor()
+            kursor.execute(SQL_NEISPRAVNI_ZAHTEVI, limit=limit)
+            neispravni: list[NeispravanZahtev] = []
+            for zaglavlje, eksterni_broj, orgjed in kursor.fetchall():
+                problemi = tuple(
+                    opis
+                    for opis in (
+                        _opisi_polje("EKSTERNI_BROJ_REZERVACIJE", eksterni_broj),
+                        _opisi_polje("ORGJED", orgjed),
+                    )
+                    if opis is not None
+                )
+                neispravni.append(
+                    NeispravanZahtev(zaglavlje=zaglavlje, problemi=problemi)
+                )
+            return neispravni
         finally:
             if kursor is not None:
                 kursor.close()
@@ -105,7 +151,8 @@ class OracleBaza:
                 kursor.close()
             konekcija.close()
 
-    def oznaci_obrisano(self, zaglavlje: Any, postgres_id: int) -> None:
+    def oznaci_obrisano(self, zaglavlje: Any, postgres_id: int | None) -> None:
+        """postgres_id je None kada dokument nije pronađen u radnji (već obrisan)."""
         konekcija = self._povezi()
         kursor = None
         try:

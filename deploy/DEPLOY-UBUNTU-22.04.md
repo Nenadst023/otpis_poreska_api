@@ -13,7 +13,7 @@ Uputstvo je pripremljeno za sledeće produkciono okruženje:
 | Konfiguracija | `/etc/otpis-poreska-api.env` |
 | Aplikacioni log | `/var/log/otpis-poreska/servis.log` |
 | Cron log | `/var/log/otpis-poreska/cron.log` |
-| Raspored | svakog dana u `06:15` i `06:45` |
+| Raspored | svakog dana na 20 minuta, od `06:00` do `07:40` |
 
 Python 3.10.12 koji je već instaliran je dovoljan. Oracle konekcija radi u
 `python-oracledb` thin režimu, pa Oracle Instant Client nije potreban za
@@ -28,7 +28,7 @@ timedatectl status
 date
 ```
 
-Termini `06:15` i `06:45` moraju odgovarati željenom poslovnom vremenu. Ako
+Termini `06:00–07:40` moraju odgovarati željenom poslovnom vremenu. Ako
 server nije u vremenskoj zoni `Europe/Belgrade`, promenu vremenske zone uraditi
 samo uz saglasnost infrastrukturnog tima jer utiče na sve procese na serveru.
 
@@ -151,7 +151,7 @@ Pre prvog izvršavanja proveriti sve redove koji čekaju obradu:
 ```sql
 SELECT t.zaglavlje,
        t.eksterni_broj_rezervacije,
-       t.mlpzaglavlje,
+       t.mlpzaglavlja_server,
        t.obrisan,
        t.orgjed,
        t.vreme_brisanja
@@ -182,10 +182,11 @@ sudo systemctl status cron --no-pager
 Instalirana cron definicija sadrži:
 
 ```cron
-15,45 6 * * * gomex-admin /usr/bin/flock -n /run/lock/otpis-poreska.lock ...
+*/20 6-7 * * * gomex-admin /usr/bin/flock -n /run/lock/otpis-poreska.lock ...
 ```
 
-To znači svakog dana u `06:15` i `06:45`, prema vremenskoj zoni servera.
+To znači svakog dana na 20 minuta, od `06:00` do `07:40` (šest ciklusa),
+prema vremenskoj zoni servera.
 `flock -n` sprečava da drugi ciklus počne ako prethodni još radi. U tom slučaju
 drugi ciklus se preskače, umesto da dva procesa obrade isti Oracle red.
 
@@ -218,15 +219,17 @@ Posle poruke `Dokument obrisan` proveriti Oracle rezultat:
 ```sql
 SELECT t.zaglavlje,
        t.eksterni_broj_rezervacije,
-       t.mlpzaglavlje,
+       t.mlpzaglavlja_server,
        t.obrisan,
        t.vreme_brisanja
   FROM portal.otpis_robe_poreska_obrisane_rez t
  WHERE t.zaglavlje = :kontrolno_zaglavlje;
 ```
 
-Očekivano je da `MLPZAGLAVLJE` sadrži PostgreSQL ID, `OBRISAN` bude `DA`, a
-`VREME_BRISANJA` bude popunjeno.
+Očekivano je da `MLPZAGLAVLJA_SERVER` sadrži PostgreSQL ID, `OBRISAN` bude
+`DA`, a `VREME_BRISANJA` bude popunjeno. Ako dokument nije pronađen u radnji
+(poruka `smatra se obrisanim` u logu), `OBRISAN` je `DA`, a
+`MLPZAGLAVLJA_SERVER` ostaje `NULL`.
 
 ## 10. Logovi i nadzor
 
@@ -241,7 +244,7 @@ datoteka. `cron.log` se rotira nedeljno pomoću instalirane logrotate definicije
 
 ## 11. Ažuriranje aplikacije
 
-Ažuriranje raditi van termina `06:15–06:45`. Ako to nije moguće, privremeno
+Ažuriranje raditi van termina `06:00–08:00`. Ako to nije moguće, privremeno
 isključiti cron pre izmene:
 
 ```bash

@@ -18,6 +18,14 @@ class GreskaPostgresBaze(RuntimeError):
     """PostgreSQL lookup nije dao očekivani rezultat."""
 
 
+class DokumentNijePronadjen(GreskaPostgresBaze):
+    """Konekcija i upit su uspeli, ali dokument ne postoji u back office bazi.
+
+    Podiže se samo kada je upit uspešno izvršen i vratio nula redova; greška
+    konekcije ili upita nikad ne dolazi kao ovaj izuzetak.
+    """
+
+
 class PostgresBaza:
     def __init__(
         self,
@@ -51,6 +59,11 @@ class PostgresBaza:
             kursor = konekcija.cursor()
             kursor.execute(SQL_DOKUMENT, (eksterni_broj_rezervacije,))
             redovi = kursor.fetchmany(2)
+            if not redovi:
+                raise DokumentNijePronadjen(
+                    f"Dokument sa eksternim brojem {eksterni_broj_rezervacije!r} "
+                    f"ne postoji u bazi {server.boffice} ({server.ip})."
+                )
             if len(redovi) != 1:
                 raise GreskaPostgresBaze(
                     "Za eksterni broj "
